@@ -20,7 +20,6 @@ const context = await esbuild.context({
   bundle: true,
   external: [
     "obsidian",
-    "path",
     "electron",
     "@codemirror/autocomplete",
     "@codemirror/collab",
