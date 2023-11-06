@@ -1,5 +1,18 @@
-import { PluginSettingTab, Setting, Notice, TFolder } from "obsidian";
+import {
+  App,
+  PluginSettingTab,
+  SearchComponent,
+  Setting,
+  Notice,
+  TFolder,
+} from "obsidian";
 import * as AnkiConnect from "./anki";
+import { FolderSuggest } from "./suggesters/FolderSuggester";
+
+//until
+function onlyUniqueArray<T>(value: T, index: number, self: T[]) {
+  return self.indexOf(value) === index;
+}
 
 const defaultDescs = {
   Tag: "The tag that the plugin automatically adds to any generated cards.",
@@ -20,6 +33,69 @@ const defaultDescs = {
 };
 
 export class SettingsTab extends PluginSettingTab {
+  plugin;
+  constructor(app: App, plugin: any) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+  getScanFolders(): string[] {
+    if (typeof this.plugin.settings.ScanFolder === "string") {
+      return [this.plugin.settings.ScanFolder];
+    }
+    return this.plugin.settings.ScanFolder ?? [];
+  }
+  setup_scan_folder() {
+    this.doSearchAndRemoveList({
+      currentList: this.getScanFolders(),
+      setValue: async (newValue) => {
+        this.plugin.settings.ScanFolder = newValue;
+      },
+      name: "Folder to include of all updates",
+      description:
+        "Only file updated in this folder will trigger an updated and created update.",
+    });
+  }
+
+  doSearchAndRemoveList({ currentList, setValue, description, name }: any) {
+    let searchInput: SearchComponent | undefined;
+    const plugin = (this as any).plugin;
+    new Setting(this.containerEl)
+      .setName(name)
+      .setDesc(description)
+      .addSearch((cb) => {
+        searchInput = cb;
+        new FolderSuggest(this.app, cb.inputEl);
+        cb.setPlaceholder("Example: folder1/folder2");
+        // @ts-ignore
+        cb.containerEl.addClass("time_search");
+      })
+      .addButton((cb) => {
+        cb.setIcon("plus");
+        cb.setTooltip("Add folder");
+        cb.onClick(async () => {
+          if (!searchInput || searchInput.getValue() === "") {
+            return;
+          }
+          const newFolder = searchInput.getValue();
+
+          await setValue([...currentList, newFolder].filter(onlyUniqueArray));
+          this.plugin.saveAllData();
+          searchInput.setValue("");
+          this.display();
+        });
+      });
+
+    currentList.forEach((ignoreFolder) =>
+      new Setting(this.containerEl).setName(ignoreFolder).addButton((button) =>
+        button.setButtonText("Remove").onClick(async () => {
+          await setValue(currentList.filter((value) => value !== ignoreFolder));
+          this.plugin.saveAllData();
+          this.display();
+        }),
+      ),
+    );
+  }
+
   setup_custom_regexp(note_type: string, row_cells: HTMLCollection) {
     const plugin = (this as any).plugin;
     const regexp_section = plugin.settings["CUSTOM_REGEXPS"];
@@ -271,14 +347,19 @@ export class SettingsTab extends PluginSettingTab {
 
   get_folders(): TFolder[] {
     const app = (this as any).plugin.app;
-    const folder_list: TFolder[] = [app.vault.getRoot()];
+
+    const folder_list: TFolder[] = [];
+
+    for (const i of this.plugin.settings.ScanFolder) {
+      folder_list.push(app.vault.fileMap[i]);
+    }
     for (const folder of folder_list) {
       const filtered_list: TFolder[] = folder.children.filter((element) =>
         element.hasOwnProperty("children"),
       ) as TFolder[];
       folder_list.push(...filtered_list);
     }
-    return folder_list.slice(1); //Removes initial vault folder
+    return folder_list.slice(this.plugin.settings.ScanFolder.length); //Removes initial vault folder
   }
 
   setup_folder_deck(folder: TFolder, row_cells: HTMLCollection) {
@@ -446,6 +527,7 @@ export class SettingsTab extends PluginSettingTab {
       text: "For more information check the wiki",
       href: "https://github.com/Pseudonium/Obsidian_to_Anki/wiki",
     });
+    this.setup_scan_folder();
     this.setup_note_table();
     this.setup_folder_table();
     this.setup_syntax();

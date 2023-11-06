@@ -2,6 +2,7 @@ import { FIELDS_DICT } from "./field-interface";
 import { AnkiConnectNote } from "./note-interface";
 
 export interface PluginSettings {
+  ScanFolder: [];
   CUSTOM_REGEXPS: Record<string, string>;
   FILE_LINK_FIELDS: Record<string, string>;
   CONTEXT_FIELDS: Record<string, string>;
@@ -56,6 +57,7 @@ export interface FileData {
 
 export interface ParsedSettings extends FileData {
   add_file_link: boolean;
+  scan_folder: [];
   folder_decks: Record<string, string>;
   folder_tags: Record<string, string>;
 }

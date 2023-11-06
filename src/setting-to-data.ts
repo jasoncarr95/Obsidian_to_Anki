@@ -16,6 +16,7 @@ export async function settingToData(
 
   //Some processing required
   result.vault_name = app.vault.getName();
+  result.scan_folder = settings.ScanFolder;
   result.fields_dict = fields_dict;
   result.custom_regexps = settings.CUSTOM_REGEXPS;
   result.file_link_fields = settings.FILE_LINK_FIELDS;
