@@ -175,10 +175,37 @@ export default class MyPlugin extends Plugin {
       this.settings,
       this.fields_dict,
     );
+
+    const folder_list = [];
+    // 从 plugin.settings.ScanFolder 获取要扫描的文件
+    for (const i of data.scan_folder) {
+      folder_list.push(this.app.vault.fileMap[i]);
+    }
+
+    for (const folder of folder_list) {
+      const filtered_list = folder.children.filter((element) =>
+        element.hasOwnProperty("children"),
+      );
+      folder_list.push(...filtered_list);
+    }
+
+    const scanFiles = [];
+    for (const flie of folder_list) {
+      const filtered_list = flie.children.filter(
+        (element) =>
+          element.hasOwnProperty("extension") && element.extension === "md",
+      );
+      scanFiles.push(...filtered_list);
+    }
+
+    console.log("scanFiles");
+    console.log(scanFiles);
+
     const manager = new FileManager(
       this.app,
       data,
-      this.app.vault.getMarkdownFiles(),
+      scanFiles,
+      // this.app.vault.getMarkdownFiles(),
       this.file_hashes,
       this.added_media,
     );
